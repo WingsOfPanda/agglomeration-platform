@@ -1,6 +1,6 @@
 ---
 description: Implement a deploy-schema design doc — audit, spawn one worker to plan/implement/self-verify, Hub cross-verifies and runs a bounded fix-loop, then finish + teardown (single-repo)
-argument-hint: [--detached] [--no-branch] [--branch <n>] [--topic <slug>] [--max-rounds N] [<design-doc-path>]
+argument-hint: [--detached] [--no-branch] [--topic <slug>] [--max-rounds N] [<design-doc-path>]
 allowed-tools: Bash, Write, Read, Edit, AskUserQuestion, Skill, TodoWrite, mcp__codegraph
 ---
 The arguments for this invocation, verbatim: $ARGUMENTS

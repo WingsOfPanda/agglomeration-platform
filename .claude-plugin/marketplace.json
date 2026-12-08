@@ -8,8 +8,8 @@
     {
       "name": "ap",
       "source": "./",
-      "description": "Multi-model tmux pane orchestration for Claude Code — spawn codex/claude/agy/opencode TUIs as attachable parts",
-      "version": "0.7.37",
+      "description": "Multi-model tmux pane orchestration for Claude Code — spawn codex/claude/agy/opencode TUIs as workers you can attach to",
+      "version": "0.7.38",
       "author": {
         "name": "WOP",
         "email": "WingsOfPanda@users.noreply.github.com"

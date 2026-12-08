@@ -68,7 +68,7 @@ pane with a color-coded border label:
 
 ```
 ┌──────────────────────────────┬──────────────────────────────┐
-│ hub — Claude Code            │ [azure] mike-codex · topic   │
+│ hub — Claude Code            │ amber-mike:codex:topic       │
 │ > /ap:design "..."           │  codex TUI, working…         │
 │   design review-wait …       │                              │
 └──────────────────────────────┴──────────────────────────────┘
@@ -245,8 +245,8 @@ gate); one worker plans, implements, and self-verifies on `feat/implement-<TOPIC
 rounds). Worker objections and questions are relayed to you with verified claims attached.
 
 - With no doc path, the newest exported design doc is offered.
-- Ends with a finish menu — **merge / push+PR / keep / discard** — then scope-conformance check,
-  forensics, teardown, archive.
+- Ends with a scope-conformance check and a summary, then a finish menu —
+  **merge / push+PR / keep / discard** — then forensics, teardown, archive.
 - The worker pane stays attached the whole run; `tmux select-pane` to watch it code.
 
 ### Detached jobs: `--detached`
@@ -255,7 +255,8 @@ An attached run holds your session for its whole duration and dies with it. `--d
 **entire pipeline** — not just the worker — to a **job hub**: a `claude` TUI spawned into a
 detached tmux session `ap-<topic>`, which runs the same directive itself and spawns its own worker
 beside it. Your session gets the launch back in about a minute and keeps only a cheap watch:
-when `~/.claude/job-records/` exists and the launch is inside tmux (the job-watch mod's
+when a job-records directory (`~/.agents/job-records/`, else `~/.claude/job-records/`) exists
+and the launch is inside tmux (the job-watch mod's
 convention), the job record (`WATCHER=record`), which survives a restart of your session; otherwise
 a background shell that costs nothing while it waits, and `/ap:job attach` re-arms it after a
 restart while the run itself never notices.
@@ -305,8 +306,9 @@ The unattended envelope is deliberately tighter than an attended run:
   `.ap/worktrees/<topic>.<agent>` and its own pane on the right. `integrate` merges the slice
   branches into the run branch and the lead absorbs conflicts, abandoned tasks and out-of-slice
   changes in one more turn. A plan that does not split — a linear dependency chain — runs serially
-  with the lead and files a `parallel-degraded` flag; you lose one plan turn, and the job hub skips
-  the plan turn outright for a design whose components do not split.
+  with the lead and records `parallel-degraded` in the run's summary (a flag is filed only when the
+  fan-out fails, for example a failed plan turn or no slice landing); you lose one plan turn, and
+  the job hub skips the plan turn outright for a design whose components do not split.
 - **Nothing merges or publishes while nobody is watching.** The finish action is locked to `keep` —
   mechanically, in the finish verbs, not just in prose, and with no flag to loosen it — so the run
   ends on its `feat/...` branch and *you* run the finish menu afterwards. When you do, integrate
@@ -333,8 +335,8 @@ The unattended envelope is deliberately tighter than an attended run:
 
 The origin session's view of a detached run. Jobs are **started** by `--detached` on
 implement, quick, explore, fast-explore or design, not here.
-Optional, off unless you opt in: when a `~/.claude/job-records/` directory already exists (ap
-never creates it), `job start` also writes `apjob-<topic>.md` there for the job-watch mod to read,
+Optional, off unless you opt in: when a job-records directory already exists
+(`~/.agents/job-records/`, else `~/.claude/job-records/`; ap never creates it), `job start` also writes `apjob-<topic>.md` there for the job-watch mod to read,
 and prints `HANDOFF=<path>`; `job stop` marks it `done`. Launched inside tmux, that record is the
 watch (`WATCHER=record`): the mod wakes your session when the job finishes, fails, parks or dies,
 so you can restart the session whenever you like. Otherwise (`WATCHER=loop`) the background watch
@@ -402,8 +404,8 @@ the worker's real questions are relayed to you. Finishes as a PR in repo B (defa
 ```
 
 Health check — tmux version, pane-border config, state dirs, shipped config, provider CLIs — plus
-an interactive picker that selects the **active provider set** used by ensemble commands. The
-choice persists per machine.
+an interactive picker that selects the **active provider set** used by `/ap:explore` (and
+`/ap:fast-explore`); `/ap:design` needs codex in it. The choice persists per machine.
 
 ### `/ap:list`
 
@@ -487,25 +489,26 @@ prefix a single command. They survive plugin updates.
 **Worker model.** Every claude worker runs the newest Opus (`--model opus --effort high`) and every
 codex worker the newest Sol at high effort: on each spawn ap picks the highest-version visible
 `gpt-<N>-sol` from codex's `models_cache.json`, and falls back to `gpt-6.1-sol` with a warning when
-it finds none. Both are fixed in `config/contracts.json` (`worker_model`); there is no environment
-variable or flag for them, and the model and effort in your box's own Claude Code and Codex settings
-no longer reach workers. `agy` and `opencode` workers are unchanged.
+it finds none. Both are fixed in ap's provider contracts (`worker_model`, compiled into the
+bundle); there is no environment variable or flag for them, and the model and effort in your box's
+own Claude Code and Codex settings no longer reach workers. `agy` and `opencode` workers are
+unchanged.
 
 ### The knobs you'll actually touch
 
 | Var | What it does | Default | Notes |
 |---|---|---|---|
 | `AP_HOME` | Collapse **both** state roots (live state *and* archive/forensics) into one dir | two roots, see below | the test-isolation knob |
-| `AP_CONSULT_TIMEOUT_<KIND>` | Per-phase worker wait budget (seconds), before the provider multiplier | research 600 · verify 300 · adversary 600 · experiment 1800 · openq 300 · rebuttal 300 · gap 600 · signoff 300 | kinds: `RESEARCH VERIFY ADVERSARY EXPERIMENT OPENQ REBUTTAL GAP SIGNOFF`. Explore's cross-verify reuses **`VERIFY`** — there is no `…_CROSSVERIFY`. Invalid values fall through, never NaN. |
+| `AP_CONSULT_TIMEOUT_<KIND>` | Per-phase worker wait budget (seconds), before the provider multiplier | research 600 · verify 300 · adversary 600 · experiment 1800 · openq 300 · rebuttal 300 · gap 600 · signoff 300 · drill 600 | kinds: `RESEARCH VERIFY ADVERSARY EXPERIMENT OPENQ REBUTTAL GAP SIGNOFF DRILL`. Explore's cross-verify reuses **`VERIFY`** — there is no `…_CROSSVERIFY`. Design's review turn (`design review-wait`) reuses **`ADVERSARY`**. Invalid values fall through, never NaN. |
 | `AP_WAIT_EXTEND_MULT` | Extend an expired wait up to N× while the worker's pane is still alive | `3` (cap 10) | **`1` is the only off-switch** — `0`/unset fall back to 3 |
 | `AP_ARTIFACT_GRACE_S` | How long a wait holds after a worker's `done` for its artifact to finish (sentinel or quiescence) | `60` (clamp 10–300) | **`0` disables the artifact-completeness layer entirely** |
 | `AP_TURN_CONFIRM_S` | Quiet window a turn/round wait needs after a terminal event before it classifies the turn (quick · implement · bridge) | `20` (clamp 5–120) | **`0` disables the terminal-confirmation layer entirely**; a worker still writing vetoes the classification (at most 2 vetoes) |
 | `AP_IMPLEMENT_PREMATURE_DONE_S` | How long an implement turn HOLDS a `done` whose verify report is missing, watching the worker's PANE rather than its outbox | `1800` (one pane-idle window, shared with `AP_WAIT_STALL_S`) | **`0` disables the hold entirely** (a report-less `done` is `TS=failed` at once); a different layer from `AP_TURN_CONFIRM_S`, with its own switch |
 | `AP_EXPLORE_DONE_HOLD_S` | How long an explore/fast-explore phase wait HOLDS a `done` whose worker's `status.json` still says busy: the hold ends when the status clears, a newer event lands, or the worker has been silent this long — pane unchanged and no outbox or status write (ap then resets a live worker's status to `idle`) | `120` | **`0` disables the hold entirely** (a busy `done` is classified at once) |
 | `AP_WAIT_STALL_S` | Seconds of unchanged pane content, with no outbox event, before a quick/implement/design turn wait ends as `stalled` (the hub nudges an idle worker once); and the origin's `job wait` ends `JS=stalled` when a finished worker turn has waited that long on a silent job hub | `1800`; `0` disables (one pane-idle window, shared with `AP_IMPLEMENT_PREMATURE_DONE_S`) | quick, implement, design |
-| `AP_QUICK_TURN_TIMEOUT` | quick's turn wall-clock | `14400` (4 h) | |
+| `AP_QUICK_TURN_TIMEOUT_S` | quick's turn wall-clock | `14400` (4 h) | the old name `AP_QUICK_TURN_TIMEOUT` still works when `_S` is unset |
 | `AP_IMPLEMENT_TURN_TIMEOUT_S` | implement's turn wall-clock | `14400` | |
-| `AP_DUET_TURN_TIMEOUT` | bridge's round wall-clock (legacy name, still the one the code reads) | `14400` | |
+| `AP_DUET_TURN_TIMEOUT_S` | bridge's round wall-clock | `14400` | the old name `AP_DUET_TURN_TIMEOUT` still works when `_S` is unset |
 | `AP_ULTRACODE` | `=0` strips the `ultracode` keyword from **claude** workers' nudges | on for claude | per-dispatch prefix works: `AP_ULTRACODE=0 …` |
 
 ### The rest
@@ -514,14 +517,15 @@ no longer reach workers. `agy` and `opencode` workers are unchanged.
 |---|---|---|
 | `AP_IMPLEMENT_TEST_TIMEOUT_S` | cap on the hub's independent test re-run | `1800` |
 | `AP_IMPLEMENT_VERIFY_MAX_S` | worker-reported suite duration above which the hub skips its re-run (`VERDICT=skipped`) | = test timeout |
+| `AP_IMPLEMENT_PLAN_TURN_TIMEOUT_S` | wall-clock for implement's plan and grill turns (parallel runs), instead of the 4 h turn budget | `3600` |
 | `AP_AUTORESEARCH_AUTONOMOUS` | `=1` ≡ `--autonomous` | unset |
 | `AP_AUTORESEARCH_EXPERIMENT_TIMEOUT_OVERRIDE` | per-experiment wall-clock (flag → env → config → 1800) | — |
-| `AP_AUTORESEARCH_KEEP_INTERMEDIATE` | keep intermediate checkpoints at finalize | prune |
+| `AP_AUTORESEARCH_KEEP_INTERMEDIATE` | `=1` keeps intermediate checkpoints at finalize | prune |
 | `AP_AUTORESEARCH_SIZE_WARN_GB` | art-dir size warning threshold | `2` |
 | `AP_PROBE_S` / `AP_STUCK_S` / `AP_RESCAN_EVERY_S` | autoresearch liveness monitor cadence (explicit `0` honored here) | `900` / `1800` / `30` |
 | `AP_STALE_THRESHOLD_S` | `/ap:list` stale-worker threshold | `180` |
 | `AP_JOB_WAIT_TIMEOUT_S` | one `job wait` blocking budget (a timeout is not a failure — re-arm) | `3600` |
-| `AP_BANNER_FAST` | skip the DONE-banner countdown | unset |
+| `AP_BANNER_FAST` | `=1` skips the DONE-banner countdown | unset |
 
 ### Where your state lives
 
@@ -588,7 +592,7 @@ that misbehaves — it files one GitHub issue per run on this repository, with t
 topic's slug, hostname, username, paths, providers, repository origin) and, for a spawn failure, the
 pane's last screen lines. The task text you typed, your repository's code and the worker's output
 are not sent. It asks once per machine before the first filing; answer "Never on this machine" or
-run `ap review consent no` to keep records in a local queue instead, and `ap review consent yes` to
+run `/ap:review consent no` to keep records in a local queue instead, and `/ap:review consent yes` to
 change your mind (also the fix for a machine that answered on 0.6.0 or 0.6.1 while it could not
 reach the tracker). Report anything else here by hand: Issues are open.
 
