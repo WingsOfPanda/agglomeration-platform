@@ -53,7 +53,6 @@ def arena_color_rotated(
     half = n_games // 2
     a_score = 0.0
 
-    # Half the games: model_a plays blue, model_b plays red.
     for _ in range(half):
         board = new_board_fn()
         blue_mover = lambda b, p: move_fn(model_a, b, p, sims)
@@ -64,13 +63,11 @@ def arena_color_rotated(
         elif result == 0:
             a_score += 0.5
 
-    # Other half: model_a plays red, model_b plays blue.
     for _ in range(half):
         board = new_board_fn()
         blue_mover = lambda b, p: move_fn(model_b, b, p, sims)
         red_mover = lambda b, p: move_fn(model_a, b, p, sims)
         result = play_game_fn(board, blue_mover, red_mover)
-        # result is from blue's perspective; flip for model_a (red).
         if result < 0:
             a_score += 1.0
         elif result == 0:
